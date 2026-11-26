@@ -1,0 +1,223 @@
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.ui-btn--sm {
+  padding: 0.3rem 0.65rem;
+  font-size: var(--text-sm);
+}
+.ui-btn--primary {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+.ui-btn--primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+.ui-btn--secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.ui-btn--secondary:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.ui-btn--ghost {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--line);
+}
+.ui-btn--ghost:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.ui-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ui-btn:focus-visible,
+.ui-textarea:focus-visible,
+.desk__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.ui-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 1.1rem 1.25rem;
+}
+.ui-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+.ui-card__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.ui-card__desc {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.ui-badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ui-badge--active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: transparent;
+}
+.ui-badge--positive {
+  background: var(--primary-soft);
+  color: var(--positive);
+  border-color: transparent;
+}
+.ui-badge--negative {
+  background: var(--negative-soft);
+  color: var(--negative);
+  border-color: transparent;
+}
+.ui-badge--warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-color: transparent;
+}
+
+.ui-stat {
+  min-width: 0;
+}
+.ui-stat__label {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.ui-stat__value {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.ui-stat__value--positive {
+  color: var(--positive);
+}
+.ui-stat__value--negative {
+  color: var(--negative);
+}
+
+.ui-spinner {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ui-spinner {
+    animation: spin 0.8s linear infinite;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ui-textarea {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.ui-prose {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ui-prose > :first-child {
+  margin-top: 0;
+}
+.ui-prose h1,
+.ui-prose h2,
+.ui-prose h3 {
+  font-size: var(--text-md);
+  margin: 1.1rem 0 0.35rem;
+}
+.ui-prose p,
+.ui-prose ul,
+.ui-prose ol {
+  margin: 0.4rem 0;
+}
+.ui-prose ul,
+.ui-prose ol {
+  padding-left: 1.25rem;
+}
+.ui-prose li {
+  margin: 0.2rem 0;
+}
+.ui-prose strong {
+  font-weight: 600;
+}
+
+.ui-segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.ui-segmented__btn {
+  padding: 0.3rem 0.7rem;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.ui-segmented__btn:hover:not(:disabled) {
+  color: var(--ink);
+}
+.ui-segmented__btn--on {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.ui-segmented__btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.ui-segmented__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
