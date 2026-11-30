@@ -1,32 +1,48 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Card } from "@/components/ui";
 import { FileDropzone } from "./FileDropzone";
 import { DataSummary } from "./DataSummary";
 import { GoalForm } from "./GoalForm";
 import { AgentDesk } from "./AgentDesk";
 import { AgentReport } from "./AgentReport";
-import { parseCsv } from "@/lib/finance/parse-csv";
+import { parseCsv, type CsvRow } from "@/lib/finance/parse-csv";
 import { summarize } from "@/lib/finance/summarize";
-import type { FinanceSummary } from "@/lib/finance/types";
-import { useAnalysis } from "@/lib/hooks/useAnalysis";
 import type { AgentId, Language } from "@/lib/agents/config";
+import { useAnalysis } from "@/lib/hooks/useAnalysis";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
+type Parsed = { name: string; rows: CsvRow[]; headers: string[] };
+
 export function Workspace() {
-  const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  const [parsed, setParsed] = useState<Parsed | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
   const [goal, setGoal] = useState("");
-  const [pinned, setPinned] = useState<AgentId | null>(null);
   const [language, setLanguage] = useState<Language>("en");
-
+  const [pinned, setPinned] = useState<AgentId | null>(null);
   const analysis = useAnalysis();
 
+  // Category names and MCC labels follow the selected answer language.
+  const { summary, summaryError } = useMemo(() => {
+    if (!parsed) return { summary: null, summaryError: null };
+    try {
+      return {
+        summary: summarize(parsed.name, parsed.rows, parsed.headers, language),
+        summaryError: null,
+      };
+    } catch (e) {
+      return {
+        summary: null,
+        summaryError: e instanceof Error ? e.message : "Could not read this file.",
+      };
+    }
+  }, [parsed, language]);
+
   const selected: AgentId = pinned ?? analysis.active ?? "chief";
-  const hasStarted = analysis.running || analysis.active !== null;
+  const shownError = fileError ?? summaryError;
 
   async function handleFile(file: File) {
     setFileError(null);
@@ -37,9 +53,9 @@ export function Workspace() {
     setParsing(true);
     try {
       const { rows, headers } = await parseCsv(file);
-      setSummary(summarize(file.name, rows, headers));
+      setParsed({ name: file.name, rows, headers });
     } catch (e) {
-      setSummary(null);
+      setParsed(null);
       setFileError(e instanceof Error ? e.message : "Could not read this file.");
     } finally {
       setParsing(false);
@@ -56,10 +72,10 @@ export function Workspace() {
     <div className="workspace">
       <div className="stack">
         <Card title="Your data" description="Upload a bank or card export.">
-          <FileDropzone onFile={handleFile} busy={parsing} fileName={summary?.file.name} />
-          {fileError && (
+          <FileDropzone onFile={handleFile} busy={parsing} fileName={parsed?.name} />
+          {shownError && (
             <p className="field-error" role="alert">
-              {fileError}
+              {shownError}
             </p>
           )}
         </Card>
@@ -73,9 +89,9 @@ export function Workspace() {
         >
           <GoalForm
             goal={goal}
+            onGoalChange={setGoal}
             language={language}
             onLanguageChange={setLanguage}
-            onGoalChange={setGoal}
             onRun={handleRun}
             onCancel={analysis.cancel}
             running={analysis.running}
@@ -87,21 +103,14 @@ export function Workspace() {
           title="Agent team"
           description="Four agents review your summary in sequence. Select one to read its notes."
         >
-          {hasStarted ? (
-            <div className="team">
-              <AgentDesk agents={analysis.agents} selected={selected} onSelect={setPinned} />
-              <AgentReport
-                agent={selected}
-                state={analysis.agents[selected]}
-                running={analysis.running}
-              />
-            </div>
-          ) : (
-            <p className="muted" style={{ margin: 0 }}>
-              Upload a CSV and run the analysis. The Analyst and Auditor work first, then the
-              Strategist, and the Decision Lead writes the final memo.
-            </p>
-          )}
+          <div className="team">
+            <AgentDesk agents={analysis.agents} selected={selected} onSelect={setPinned} />
+            <AgentReport
+              agent={selected}
+              state={analysis.agents[selected]}
+              running={analysis.running}
+            />
+          </div>
           {analysis.error && (
             <div className="error-banner" role="alert">
               {analysis.error}

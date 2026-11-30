@@ -2,14 +2,22 @@ import Papa from "papaparse";
 
 export type CsvRow = Record<string, string>;
 
-export function parseCsv(file: File): Promise<{ rows: CsvRow[]; headers: string[] }> {
-  return new Promise((resolve, reject) => {
-    Papa.parse<CsvRow>(file, {
-      header: true,
-      skipEmptyLines: "greedy",
-      transformHeader: (h) => h.trim(),
-      complete: (res) => resolve({ rows: res.data, headers: res.meta.fields ?? [] }),
-      error: (err) => reject(err),
-    });
+async function readText(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+  } catch {
+    // Some Ukrainian bank exports are saved as Windows-1251.
+    return new TextDecoder("windows-1251").decode(buffer);
+  }
+}
+
+export async function parseCsv(file: File): Promise<{ rows: CsvRow[]; headers: string[] }> {
+  const text = (await readText(file)).replace(/^\uFEFF/, ""); // strip BOM
+  const res = Papa.parse<CsvRow>(text, {
+    header: true,
+    skipEmptyLines: "greedy",
+    transformHeader: (h) => h.trim(),
   });
+  return { rows: res.data, headers: res.meta.fields ?? [] };
 }

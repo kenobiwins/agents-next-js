@@ -298,3 +298,8 @@ body {
   gap: 0.75rem;
   flex-wrap: wrap;
 }
+.bar__code {
+  margin-left: 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}

@@ -1,13 +1,33 @@
+import type { Language } from "@/lib/agents/config";
+import { lookupMcc, type MccGroup } from "./mcc";
 import type { CsvRow } from "./parse-csv";
 import type { FinanceSummary } from "./types";
 
-type Tx = { date: Date | null; description: string; category: string; amount: number };
+type Tx = {
+  date: Date | null;
+  description: string;
+  category: string;
+  amount: number;
+  mcc: { code: string; label: string; group: MccGroup; known: boolean } | null;
+};
 
+// Includes Monobank ("Деталі операції", "Сума в валюті картки") and PrivatBank headers.
 const HINTS = {
   date: ["date", "posted", "time", "дата"],
-  amount: ["amount", "sum", "value", "total", "сума"],
-  description: ["description", "merchant", "payee", "name", "memo", "details", "narrative", "опис"],
+  amount: ["сума в валюті картки", "amount", "sum", "value", "total", "сума"],
+  description: [
+    "description",
+    "merchant",
+    "payee",
+    "name",
+    "memo",
+    "details",
+    "narrative",
+    "опис",
+    "деталі",
+  ],
   category: ["category", "type", "категорія"],
+  mcc: ["mcc", "мсс", "merchant category", "код категорії"],
 };
 
 function findColumn(headers: string[], hints: string[]): string | undefined {
@@ -66,12 +86,18 @@ function groupTotals<T>(items: T[], key: (t: T) => string, value: (t: T) => numb
   return [...map.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.total - a.total);
 }
 
-export function summarize(fileName: string, rows: CsvRow[], headers: string[]): FinanceSummary {
+export function summarize(
+  fileName: string,
+  rows: CsvRow[],
+  headers: string[],
+  language: Language = "en",
+): FinanceSummary {
   const cols = {
     date: findColumn(headers, HINTS.date),
     amount: findColumn(headers, HINTS.amount),
     description: findColumn(headers, HINTS.description),
     category: findColumn(headers, HINTS.category),
+    mcc: findColumn(headers, HINTS.mcc),
   };
   if (!cols.amount) {
     throw new Error(
@@ -79,6 +105,7 @@ export function summarize(fileName: string, rows: CsvRow[], headers: string[]): 
     );
   }
 
+  const fallbackCategory = language === "uk" ? "Без категорії" : "Uncategorized";
   const dataQuality: string[] = [];
   const assumptions: string[] = [];
   const txs: Tx[] = [];
@@ -93,12 +120,20 @@ export function summarize(fileName: string, rows: CsvRow[], headers: string[]): 
     }
     const date = cols.date ? parseDate(row[cols.date] ?? "") : null;
     if (cols.date && !date) badDates++;
+
+    const info = cols.mcc ? lookupMcc(row[cols.mcc] ?? "", language) : null;
+    const given = cols.category ? (row[cols.category] ?? "").trim().slice(0, 40) : "";
+
     txs.push({
       date,
       description:
         (cols.description ? row[cols.description] : "")?.trim().slice(0, 80) || "(no description)",
-      category: (cols.category ? row[cols.category] : "")?.trim().slice(0, 40) || "Uncategorized",
+      // The bank's own category wins; otherwise use the friendly MCC group.
+      category: given || (info?.known ? info.groupLabel : "") || fallbackCategory,
       amount,
+      mcc: info
+        ? { code: info.code, label: info.label, group: info.group, known: info.known }
+        : null,
     });
   }
   if (!txs.length)
@@ -111,8 +146,12 @@ export function summarize(fileName: string, rows: CsvRow[], headers: string[]): 
       `${badDates} rows have an unreadable date and are left out of monthly totals.`,
     );
   if (!cols.date) dataQuality.push("No date column found, so there are no monthly trends.");
-  if (!cols.category)
-    dataQuality.push("No category column found, so categories are all Uncategorized.");
+  if (!cols.category && !cols.mcc) {
+    dataQuality.push("No category or MCC column found, so categories are all Uncategorized.");
+  }
+  if (!cols.category && cols.mcc) {
+    assumptions.push("Spending categories were derived from MCC (merchant category) codes.");
+  }
 
   if (txs.some((t) => t.amount < 0)) {
     assumptions.push("Negative amounts are treated as expenses and positive amounts as income.");
@@ -127,10 +166,11 @@ export function summarize(fileName: string, rows: CsvRow[], headers: string[]): 
     seen.set(k, (seen.get(k) ?? 0) + 1);
   }
   const dupes = [...seen.values()].reduce((s, c) => s + (c - 1), 0);
-  if (dupes)
+  if (dupes) {
     dataQuality.push(
       `${dupes} rows look like exact duplicates (same date, description and amount). They were kept.`,
     );
+  }
 
   const expenses = txs.filter((t) => t.amount < 0);
   const income = txs.filter((t) => t.amount > 0);
@@ -176,6 +216,54 @@ export function summarize(fileName: string, rows: CsvRow[], headers: string[]): 
   )
     .slice(0, 8)
     .map((m) => ({ name: m.name, total: round(m.total), count: m.count }));
+
+  // MCC breakdown
+  let mcc: FinanceSummary["mcc"] = null;
+  if (cols.mcc) {
+    const withMcc = txs.filter((t) => t.mcc);
+    const known = withMcc.filter((t) => t.mcc!.known);
+    const byCode = new Map(withMcc.map((t) => [t.mcc!.code, t.mcc!]));
+    const spend = groupTotals(
+      expenses.filter((t) => t.mcc),
+      (t) => t.mcc!.code,
+      (t) => -t.amount,
+    );
+
+    mcc = {
+      column: cols.mcc,
+      recognizedPct: withMcc.length ? round((known.length / withMcc.length) * 100) : 0,
+      top: spend.slice(0, 8).map((s) => {
+        const m = byCode.get(s.name)!;
+        return {
+          code: s.name,
+          label: m.label,
+          group: m.group,
+          total: round(s.total),
+          count: s.count,
+        };
+      }),
+      unknown: spend
+        .filter((s) => !byCode.get(s.name)!.known)
+        .slice(0, 5)
+        .map((s) => ({ code: s.name, total: round(s.total), count: s.count })),
+    };
+
+    if (!withMcc.length) {
+      dataQuality.push("The MCC column has no readable codes.");
+    } else if (known.length < withMcc.length) {
+      dataQuality.push(
+        `${withMcc.length - known.length} transactions have an MCC code that is not in the built-in dictionary.`,
+      );
+    }
+
+    const transfers = txs.filter((t) => t.mcc?.group === "transfers");
+    if (transfers.length) {
+      const total = transfers.reduce((s, t) => s + Math.abs(t.amount), 0);
+      dataQuality.push(
+        `${transfers.length} transactions look like transfers (total ${round(total)}). Transfers between your own accounts are not real income or spending.`,
+      );
+    }
+  }
 
   const byAmount = [...expenses].sort((a, b) => a.amount - b.amount);
   const toRow = (t: Tx) => ({
@@ -241,6 +329,7 @@ export function summarize(fileName: string, rows: CsvRow[], headers: string[]): 
       to: dates.length ? ymd(dates[dates.length - 1]) : null,
     },
     columns: { ...cols, amount: cols.amount },
+    labelLanguage: language,
     totals: {
       income: round(incomeTotal),
       expenses: round(expenseTotal),
@@ -249,6 +338,7 @@ export function summarize(fileName: string, rows: CsvRow[], headers: string[]): 
     },
     monthly,
     topCategories,
+    mcc,
     topMerchants,
     largestExpenses,
     anomalies,

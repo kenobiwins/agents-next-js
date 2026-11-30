@@ -19,22 +19,26 @@ export function DataSummary({ summary }: { summary: FinanceSummary }) {
         <Stat label="Savings rate" value={formatPercent(totals.savingsRatePct)} />
       </div>
 
-      {topCategories.length > 0 && (
+      {summary.mcc && summary.mcc.top.length > 0 && (
         <>
-          <h3 className="section-title">Where the money goes</h3>
+          <h3 className="section-title">Merchant types (MCC)</h3>
           <ul className="bars">
-            {topCategories.slice(0, 5).map((c) => (
-              <li key={c.name}>
+            {summary.mcc.top.slice(0, 5).map((m) => (
+              <li key={m.code}>
                 <div className="bar__row">
-                  <span className="bar__name">{c.name}</span>
-                  <span>{formatNumber(c.total)}</span>
-                </div>
-                <div className="bar__track" aria-hidden>
-                  <div className="bar__fill" style={{ width: `${Math.min(c.sharePct, 100)}%` }} />
+                  <span className="bar__name">
+                    {m.label} <span className="bar__code">MCC {m.code}</span>
+                  </span>
+                  <span>{formatNumber(m.total)}</span>
                 </div>
               </li>
             ))}
           </ul>
+          {summary.mcc.unknown.length > 0 && (
+            <p className="muted" style={{ fontSize: "var(--text-sm)", marginBottom: 0 }}>
+              Not in the dictionary: {summary.mcc.unknown.map((u) => u.code).join(", ")}
+            </p>
+          )}
         </>
       )}
 
