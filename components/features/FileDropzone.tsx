@@ -29,7 +29,7 @@ export function FileDropzone({ onFile, busy, fileName }: Props) {
         ref={inputRef}
         type="file"
         // accept=".csv,text/csv"
-        accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain"
+        accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain,.xlsx"
         hidden
         onChange={(e) => {
           const file = e.target.files?.[0];
